@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h2>Review your answers</h2>
+  <form action="/submit" method="post">
+    <ol>
+      {% for it in items %}
+        <li>{{ it.text }} - <strong>{{ answers[it.id|string] if answers[it.id|string] else 'No answer' }}</strong></li>
+      {% endfor %}
+    </ol>
+    <button type="submit">Submit</button>
+  </form>
+{% endblock %}

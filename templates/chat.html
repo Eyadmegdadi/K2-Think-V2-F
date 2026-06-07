@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block content %}
+<header class="chat-header">
+  <div>
+    <p class="eyebrow">K2 Think V2</p>
+    <h1>{{ 'مقابلة تعليمية تقودها K2' if lang=='ar' else 'K2-led educational interview' }}</h1>
+    <p class="subtle">
+      {{ 'أجب بحرية. سيستخلص K2 أدلة متعددة من إجابتك، ثم يختار السؤال التالي حسب ما لا يزال غير واضح.' if lang=='ar' else 'Answer naturally. K2 extracts multiple evidence points from your answer and chooses the next question by uncertainty.' }}
+    </p>
+  </div>
+  <div class="progress-card">
+    <div class="progress-meta">
+      <span>{{ 'سمات مدعومة' if lang=='ar' else 'Supported traits' }}: {{ progress.done }}/{{ progress.total }}</span>
+      <span>{{ progress.percent }}%</span>
+    </div>
+    <div class="progress-bar"><span style="width: {{ progress.percent }}%"></span></div>
+    <p>{{ 'أسئلة متوقعة متبقية' if lang=='ar' else 'Estimated remaining questions' }}: {{ progress.remaining }}</p>
+    <p>{{ 'الوقت المتبقي تقريبًا' if lang=='ar' else 'Estimated remaining time' }}: {{ estimated_time }} {{ 'دقيقة' if lang=='ar' else 'minutes' }}</p>
+  </div>
+</header>
+
+<main class="chat-layout" {% if lang=='ar' %}dir="rtl"{% endif %}>
+  <section class="chat-panel">
+    <div class="voice-toolbar">
+      <button type="button" id="voice-toggle">{{ 'تشغيل الصوت' if lang=='ar' else 'Enable voice' }}</button>
+      <button type="button" id="mic-toggle">{{ 'إدخال صوتي' if lang=='ar' else 'Voice input' }}</button>
+      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+        <input type="hidden" name="helper" value="end_test">
+        <button type="submit" class="end-test-btn">{{ 'إنهاء الاختبار الآن' if lang=='ar' else 'End test now' }}</button>
+      </form>
+      <span class="voice-note">{{ 'النطق والإدخال الصوتي اختياريان ولا يغيران منطق التقييم.' if lang=='ar' else 'Voice input and output are optional and do not change the assessment logic.' }}</span>
+    </div>
+    <div class="voice-state-row">
+      <span class="voice-pill" id="voice-state-pill">{{ 'جاهز' if lang=='ar' else 'Ready' }}</span>
+      <span class="voice-status" id="voice-status">{{ 'جاهز' if lang=='ar' else 'Ready' }}</span>
+    </div>
+
+    <div class="evidence-strip">
+      {% for trait,status in construct_status.items() %}
+      <div class="evidence-chip {% if status.confidence >= 0.68 and status.evidence_count >= 2 %}strong{% elif status.evidence_count %}partial{% endif %}">
+        <span>{{ {'Extraversion':'الانبساط','Agreeableness':'التوافق','Conscientiousness':'الانضباط','Emotional Stability':'الثبات الانفعالي','Intellect':'الانفتاح'}[trait] if lang=='ar' else trait }}</span>
+        <strong>{{ status.evidence_count }} · {{ (status.confidence * 100)|round|int }}%</strong>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="chat-log" id="chat-log">
+      {% for message in messages %}
+        <article class="bubble {{ message.role }} {% if message.kind %}{{ message.kind }}{% endif %}" data-role="{{ message.role }}" data-kind="{{ message.kind or '' }}">
+          {% if message.title %}<div class="bubble-title">{{ message.title }}</div>{% endif %}
+          <div class="bubble-text">{{ message.text.replace('\n','<br>')|safe }}</div>
+        </article>
+      {% endfor %}
+    </div>
+
+    {% if item %}
+    <div class="helper-row">
+      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+        <input type="hidden" name="helper" value="clarify">
+        <button type="submit">{{ helper_labels['clarify'] }}</button>
+      </form>
+      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+        <input type="hidden" name="helper" value="example">
+        <button type="submit">{{ helper_labels['example'] }}</button>
+      </form>
+      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+        <input type="hidden" name="helper" value="options">
+        <button type="submit">{{ helper_labels['options'] }}</button>
+      </form>
+    </div>
+
+    {% if helper_options %}
+    <div class="option-panel">
+      {% for option in helper_options %}
+      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+        <button type="submit" name="option" value="{{ option }}">{{ option }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <form action="{{ url_for('chat_send') }}" method="post" class="answer-form">
+      <div class="freeform-row">
+        <input type="text" name="message" placeholder="{{ 'اكتب إجابة مفتوحة من موقف مدرسي حقيقي' if lang=='ar' else 'Write an open answer from a real school situation' }}" autocomplete="off" autofocus>
+        <button type="submit">{{ 'إرسال' if lang=='ar' else 'Send' }}</button>
+      </div>
+    </form>
+
+    <div class="diagnostics-panel" id="voice-diagnostics" {% if not voice_config.diagnosticsEnabled %}hidden{% endif %}>
+      <div class="diagnostics-head">
+        <strong>{{ 'لوحة التشخيص' if lang=='ar' else 'Diagnostics' }}</strong>
+        <span>{{ 'وضع التطوير' if lang=='ar' else 'Dev mode' }}</span>
+      </div>
+      <div class="diagnostics-grid">
+        <div><span>{{ 'دعم النطق في المتصفح' if lang=='ar' else 'Speech synthesis supported' }}</span><strong id="diag-speech-supported">-</strong></div>
+        <div><span>{{ 'عدد الأصوات المحملة' if lang=='ar' else 'Voices loaded' }}</span><strong id="diag-voices-loaded">0</strong></div>
+        <div><span>{{ 'الأصوات العربية' if lang=='ar' else 'Arabic voices found' }}</span><strong id="diag-arabic-voices">0</strong></div>
+        <div><span>{{ 'وضع النطق المختار' if lang=='ar' else 'Selected TTS mode' }}</span><strong id="diag-tts-mode">text-only</strong></div>
+        <div><span>{{ 'الصوت المختار' if lang=='ar' else 'Selected voice' }}</span><strong id="diag-tts-voice">-</strong></div>
+        <div><span>{{ 'لغة الصوت المختار' if lang=='ar' else 'Selected voice language' }}</span><strong id="diag-tts-voice-lang">-</strong></div>
+        <div><span>{{ 'إذن الميكروفون' if lang=='ar' else 'getUserMedia granted' }}</span><strong id="diag-mic-granted">-</strong></div>
+        <div><span>{{ 'التعرف على الكلام' if lang=='ar' else 'SpeechRecognition available' }}</span><strong id="diag-speech-recognition">-</strong></div>
+        <div><span>{{ 'تسجيل الصوت' if lang=='ar' else 'MediaRecorder available' }}</span><strong id="diag-media-recorder">-</strong></div>
+        <div><span>{{ 'وضع الإدخال الحالي' if lang=='ar' else 'Current input mode' }}</span><strong id="diag-input-mode">idle</strong></div>
+        <div><span>{{ 'آخر تفريغ صوتي' if lang=='ar' else 'Last transcript' }}</span><strong id="diag-last-transcript">-</strong></div>
+        <div><span>{{ 'آخر خطأ في الميكروفون' if lang=='ar' else 'Last mic error' }}</span><strong id="diag-last-mic-error">-</strong></div>
+        <div><span>{{ 'آخر خطأ في النطق' if lang=='ar' else 'Last TTS error' }}</span><strong id="diag-last-tts-error">-</strong></div>
+      </div>
+    </div>
+    {% else %}
+      <div class="final-callout">
+        <a href="{{ url_for('results') }}">{{ 'عرض التقرير' if lang=='ar' else 'View report' }}</a>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

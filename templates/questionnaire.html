@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h2>Question {{ index }} / {{ total }}</h2>
+  <p>{{ item.text }}</p>
+  <form action="/save_answer" method="post">
+    <input type="hidden" name="q" value="{{ index }}" />
+    <div class="choices">
+      {% if session.participant.lang=='ar' %}
+        {% set choices = [(1,'لا أوافق بشدة'),(2,'لا أوافق'),(3,'محايد'),(4,'أوافق'),(5,'أوافق بشدة')] %}
+      {% else %}
+        {% set choices = [(1,'Strongly disagree'),(2,'Disagree'),(3,'Neutral'),(4,'Agree'),(5,'Strongly agree')] %}
+      {% endif %}
+      {% for v,label in choices %}
+        <label><input type="radio" name="value" value="{{ v }}" {% if answers[index|string]==v %}checked{% endif %}/> {{ label }}</label>
+      {% endfor %}
+    </div>
+    <div class="nav">
+      {% if index>1 %}
+        <button name="prev">{{ 'السابق' if session.participant.lang=='ar' else 'Previous' }}</button>
+      {% endif %}
+      <button name="next">{{ 'التالي' if session.participant.lang=='ar' else 'Next' }}</button>
+    </div>
+  </form>
+  <p>Estimated time remaining: {{ est_time }} minutes</p>
+{% endblock %}

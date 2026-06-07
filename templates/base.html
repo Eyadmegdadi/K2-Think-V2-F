@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{ lang if lang is defined else 'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>K2 Think V2 | IPIP-50 Big Five</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body dir="{{ 'rtl' if lang is defined and lang == 'ar' else 'ltr' }}">
+    <div class="page-shell">
+      {% block content %}{% endblock %}
+    </div>
+    <script>
+      window.__VOICE_CONFIG__ = {{ voice_config | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>

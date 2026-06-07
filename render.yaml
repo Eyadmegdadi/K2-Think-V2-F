@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: k2-ipip-big-five-demo
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: FLASK_SECRET
+        sync: false
+      - key: K2_API_KEY
+        sync: false
+      - key: K2_API_URL
+        value: https://api.k2think.ai/v1/chat/completions
+      - key: K2_MODEL
+        value: MBZUAI-IFM/K2-Think-v2
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: K2_TEST_DEBUG
+        value: "0"
+      - key: VOICE_DIAGNOSTICS
+        value: "0"
+      - key: VOICE_TTS_SERVER_ENABLED
+        value: "1"
+      - key: VOICE_TRANSCRIBE_SERVER_ENABLED
+        value: "1"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: SESSION_COOKIE_SAMESITE
+        value: Lax

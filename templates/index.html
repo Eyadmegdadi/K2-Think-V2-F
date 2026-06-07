@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">IPIP-50 Big Five only</p>
+    <h1>{{ 'محادثة تعليمية ذكية للشخصية الكبرى' if (state and state.lang=='ar') else 'A showcase-ready educational conversation for the Big Five' }}</h1>
+    <p class="lede">
+      {{ 'تجربة محادثة طبيعية بقيادة K2 للتوضيح والأمثلة، مع تسجيل حتمي للنتائج وتقرير للطالب وملخص للمعلّم.' if (state and state.lang=='ar') else 'Natural conversation, K2-style clarification and examples, deterministic scoring, and a student plus educator report.' }}
+    </p>
+    <ul class="feature-list">
+      <li>{{ '50 عبارة من IPIP-50' if (state and state.lang=='ar') else '50 IPIP-50 statements' }}</li>
+      <li>{{ 'العربية والإنجليزية' if (state and state.lang=='ar') else 'Arabic and English' }}</li>
+      <li>{{ 'أزرار مساعدة قابلة للنقر' if (state and state.lang=='ar') else 'Clickable helper chips' }}</li>
+      <li>{{ 'تقرير للطالب وملخص للمعلّم' if (state and state.lang=='ar') else 'Student report + educator summary' }}</li>
+    </ul>
+  </div>
+  <div class="hero-card">
+    <form action="{{ url_for('start') }}" method="post" class="start-form">
+      <label>
+        <span>{{ 'اسم الطالب' if (state and state.lang=='ar') else 'Student name' }}</span>
+        <input type="text" name="name" value="{{ state.name if state else '' }}" placeholder="{{ 'مثال: أحمد' if (state and state.lang=='ar') else 'Example: Maya' }}">
+      </label>
+      <label>
+        <span>{{ 'اللغة' if (state and state.lang=='ar') else 'Language' }}</span>
+        <select name="lang">
+          <option value="en" {% if state and state.lang=='en' %}selected{% endif %}>English</option>
+          <option value="ar" {% if state and state.lang=='ar' %}selected{% endif %}>العربية</option>
+        </select>
+      </label>
+      <button type="submit">{{ 'ابدأ المحادثة' if (state and state.lang=='ar') else 'Start conversation' }}</button>
+    </form>
+    <p class="disclaimer">
+      {{ 'للاستخدام التعليمي فقط وليس للتشخيص.' if (state and state.lang=='ar') else 'For educational guidance only, not diagnosis.' }}
+    </p>
+    {% if state %}
+      <a class="secondary-link" href="{{ url_for('chat') }}">{{ 'متابعة الجلسة' if state.lang=='ar' else 'Continue session' }}</a>
+    {% endif %}
+    <p class="voice-note-inline">
+      {{ 'يدعم التطبيق نطقًا عربيًا صحيحًا وميكروفونًا احتياطيًا من داخل المحادثة.' if (state and state.lang=='ar') else 'The conversation page includes Arabic TTS selection and microphone fallback.' }}
+    </p>
+    <div class="k2-check">
+      <div class="k2-check-header">
+        <strong>{{ 'اختبار اتصال K2' if (state and state.lang=='ar') else 'K2 connection test' }}</strong>
+        <span id="k2-status">{{ 'لم يتم الاختبار بعد' if (state and state.lang=='ar') else 'Not tested yet' }}</span>
+      </div>
+      <button type="button" id="k2-test-button">{{ 'اختبار الاتصال' if (state and state.lang=='ar') else 'Test connection' }}</button>
+      <pre id="k2-result" class="k2-result"></pre>
+    </div>
+  </div>
+</section>
+{% endblock %}
