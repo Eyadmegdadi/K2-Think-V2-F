@@ -1,30 +1,16 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from .k2_adapter import generate_k2_question, generate_narrative
+from .k2_adapter import clean_visible_assistant_text, ensure_non_empty_assistant_text, generate_k2_question, generate_narrative, is_weak_english_prompt
+from .labels import TRAIT_KEYS, TRAIT_LABELS as CENTRAL_TRAIT_LABELS, trait_label
 
 
-TRAITS = ["Extraversion", "Agreeableness", "Conscientiousness", "Emotional Stability", "Intellect"]
+TRAITS = TRAIT_KEYS
 MIN_EVIDENCE_PER_TRAIT = 2
 TARGET_CONFIDENCE = 0.68
 MAX_QUESTIONS = 12
 
-TRAIT_LABELS = {
-    "en": {
-        "Extraversion": "Extraversion",
-        "Agreeableness": "Agreeableness",
-        "Conscientiousness": "Conscientiousness",
-        "Emotional Stability": "Emotional Stability",
-        "Intellect": "Openness to ideas",
-    },
-    "ar": {
-        "Extraversion": "الانبساط",
-        "Agreeableness": "التوافق",
-        "Conscientiousness": "الانضباط",
-        "Emotional Stability": "الثبات الانفعالي",
-        "Intellect": "الانفتاح على الأفكار",
-    },
-}
+TRAIT_LABELS = CENTRAL_TRAIT_LABELS
 
 HELPERS = {
     "en": {"clarify": "Clarify", "example": "Example", "options": "Options"},
@@ -33,23 +19,23 @@ HELPERS = {
 
 QUESTION_BANK = {
     "Extraversion": {
-        "en": "When you are working at school, what usually helps you more: discussing with others or thinking alone? Tell me why.",
-        "ar": "عندما تعمل في المدرسة، ما الذي يساعدك أكثر عادة: النقاش مع الآخرين أم التفكير وحدك؟ ولماذا؟",
+        "en": "When you are working on school projects, do you usually prefer discussing ideas with classmates, or thinking them through on your own? Why?",
+        "ar": "عند العمل في المشاريع المدرسية، هل تفضل عادةً التعاون مع الزملاء وتبادل الأفكار معهم، أم العمل بمفردك والتفكير في المهام؟ ولماذا؟",
     },
     "Agreeableness": {
-        "en": "When you disagree with classmates in a group project, how do you usually respond?",
+        "en": "When you disagree with classmates during group work, how do you usually handle it?",
         "ar": "عندما تختلف مع زملائك في مشروع جماعي، كيف تتصرف عادة؟",
     },
     "Conscientiousness": {
-        "en": "If several assignments are due in the same week, how do you usually organize your time?",
+        "en": "When you have several tasks to finish, how do you usually organize yourself?",
         "ar": "إذا اجتمع عليك أكثر من واجب في أسبوع واحد، كيف تنظم وقتك عادة؟",
     },
     "Emotional Stability": {
-        "en": "When school pressure increases before a test or deadline, what usually happens to your mood and focus?",
+        "en": "When school pressure builds before a test or deadline, what usually happens to your mood and focus?",
         "ar": "عندما يزداد ضغط المدرسة قبل اختبار أو موعد تسليم، ماذا يحدث عادة لمزاجك وتركيزك؟",
     },
     "Intellect": {
-        "en": "When a project can be done in more than one way, how do you usually choose your approach?",
+        "en": "When a project can be done in different ways, how do you usually choose your approach?",
         "ar": "عندما يكون أمامك أكثر من طريقة لإنجاز مشروع، كيف تختار طريقتك عادة؟",
     },
 }
@@ -104,6 +90,72 @@ OPTIONS = {
         "ar": ["أجرب أفكارًا جديدة", "أقارن بين الخيارات", "أستخدم طريقة مألوفة", "أستمتع بالعمل الإبداعي"],
     },
 }
+
+ENGLISH_CLARIFICATIONS = {
+    "Extraversion": "I am asking whether school work usually feels easier with classmates and discussion, or with quiet independent work. Which is more typical for you, and why?",
+    "Agreeableness": "I am asking how you usually respond when people in a group do not agree. Do you listen, compromise, avoid the conflict, or defend your view?",
+    "Conscientiousness": "I am asking how you manage school tasks when there is real pressure, such as homework, deadlines, or tests. What do you usually do first?",
+    "Emotional Stability": "I am asking what usually happens to your mood and focus when school becomes stressful. How do you react at first, and what helps or makes it harder?",
+    "Intellect": "I am asking how you choose between a familiar method and a new or creative method for school work. What is more typical for you, and why?",
+}
+
+ENGLISH_EXAMPLE_REQUESTS = {
+    "Extraversion": "For example, think of a class project or discussion. Did talking with classmates help you, or did you do better thinking quietly on your own?",
+    "Agreeableness": "For example, think of a disagreement in group work. Did you listen and look for agreement, avoid the conflict, or push your own idea?",
+    "Conscientiousness": "For example, think of a week with several assignments or a test. Did you plan early, use reminders, or leave things until later?",
+    "Emotional Stability": "For example, think of a test, deadline, or sudden change in class. Did you stay calm, become tense, lose focus, or ask for support?",
+    "Intellect": "For example, think of a project where you could use a new idea or a familiar method. Which did you choose, and why?",
+}
+
+ENGLISH_FOLLOWUPS = {
+    "Extraversion": "Can you give one real school example where working with classmates helped you think more clearly, or where working alone helped more?",
+    "Agreeableness": "Can you describe a time when you had to handle disagreement in a group project? What did you do first?",
+    "Conscientiousness": "Can you describe a time when you had several school tasks due close together? How did you organize yourself?",
+    "Emotional Stability": "Can you describe a time when something stressful happened at school? How did you respond at first?",
+    "Intellect": "Can you describe a school task where you chose a new approach or a familiar method? Why did you choose it?",
+}
+
+
+def last_user_answer(state):
+    for message in reversed(state.get("messages", [])):
+        if message.get("role") == "user" and message.get("text"):
+            return message["text"].strip()
+    return ""
+
+
+def short_answer_reference(prior_answer):
+    prior = " ".join((prior_answer or "").split())
+    if not prior:
+        return ""
+    if len(prior) > 90:
+        prior = prior[:87].rsplit(" ", 1)[0] + "..."
+    return prior
+
+
+def with_prior_answer(base, prior_answer):
+    prior = short_answer_reference(prior_answer)
+    if not prior:
+        return base
+    return f"You mentioned: \"{prior}\". {base}"
+
+
+def build_construct_aware_english_followup(trait, prior_answer=""):
+    return with_prior_answer(ENGLISH_FOLLOWUPS.get(trait, ENGLISH_FOLLOWUPS["Extraversion"]), prior_answer)
+
+
+def build_construct_aware_english_example_request(trait, prior_answer=""):
+    return with_prior_answer(ENGLISH_EXAMPLE_REQUESTS.get(trait, ENGLISH_EXAMPLE_REQUESTS["Extraversion"]), prior_answer)
+
+
+def build_construct_aware_english_clarification(trait, prior_answer=""):
+    return with_prior_answer(ENGLISH_CLARIFICATIONS.get(trait, ENGLISH_CLARIFICATIONS["Extraversion"]), prior_answer)
+
+
+def fallback_english_question(trait, prior_answer=""):
+    if prior_answer:
+        return build_construct_aware_english_followup(trait, prior_answer)
+    return QUESTION_BANK.get(trait, QUESTION_BANK["Extraversion"])["en"]
+
 
 LEXICON = {
     "en": {
@@ -232,6 +284,17 @@ def ensure_state_shape(state, add_initial_question=True):
     upgraded["lang"] = lang
     if not isinstance(upgraded.get("messages"), list):
         upgraded["messages"] = []
+    sanitized_messages = []
+    for message in upgraded["messages"]:
+        if not isinstance(message, dict):
+            continue
+        if message.get("role") == "assistant":
+            visible_text = clean_visible_assistant_text(message.get("text", ""), lang=lang)
+            if not visible_text:
+                continue
+            message = {**message, "text": visible_text}
+        sanitized_messages.append(message)
+    upgraded["messages"] = sanitized_messages
     if not isinstance(upgraded.get("evidence"), list):
         upgraded["evidence"] = []
     if not isinstance(upgraded.get("asked_constructs"), list):
@@ -240,6 +303,8 @@ def ensure_state_shape(state, add_initial_question=True):
         upgraded["last_options"] = []
     if not isinstance(upgraded.get("helper_counts"), dict):
         upgraded["helper_counts"] = {}
+    if upgraded.get("current_question"):
+        upgraded["current_question"] = clean_visible_assistant_text(upgraded["current_question"], lang=lang) or None
 
     raw_status = upgraded.get("construct_status")
     if not isinstance(raw_status, dict):
@@ -281,11 +346,59 @@ def save_state(session, state):
 
 
 def append_assistant_message(state, message):
-    text = (message or {}).get("text", "").strip()
+    message = message or {}
+    lang = state.get("lang", "en")
+    fallback = fallback_assistant_text(state, message)
+    text = ensure_non_empty_assistant_text(
+        message.get("text", ""),
+        fallback,
+        lang=lang,
+        context_label=message.get("kind") or "assistant",
+    )
     if not text or text == state.get("last_assistant_text"):
         return
+    spoken_text = ensure_non_empty_assistant_text(
+        message.get("spoken_text") or text,
+        text,
+        lang=lang,
+        context_label=f"{message.get('kind') or 'assistant'} spoken",
+    )
+    message = {**message, "text": text, "spoken_text": spoken_text}
     state["last_assistant_text"] = text
     state["messages"].append({"role": "assistant", **message})
+
+
+def fallback_assistant_text(state, message):
+    lang = state.get("lang", "en")
+    kind = (message or {}).get("kind") or "assistant"
+    trait = (message or {}).get("current_construct") or state.get("current_construct") or choose_next_construct(state) or TRAITS[0]
+    current_question = state.get("current_question") or QUESTION_BANK[trait][lang]
+    prior_answer = last_user_answer(state)
+    if kind == "question":
+        if lang == "en":
+            return fallback_english_question(trait, prior_answer)
+        return QUESTION_BANK[trait][lang]
+    if kind == "followup":
+        if lang == "ar":
+            return f"أحتاج مثالًا قصيرًا من المدرسة عن {TRAIT_LABELS[lang][trait]}. ماذا حدث فعلًا؟"
+        return build_construct_aware_english_followup(trait, prior_answer)
+    if kind == "options":
+        return "Choose one option if it fits, or write your own answer." if lang == "en" else "اختر ما يناسبك، أو اكتب إجابتك بأسلوبك."
+    if kind == "completion":
+        return completion_message(state)["text"] if not (message or {}).get("text") else (message or {}).get("text")
+    if kind == "intro":
+        return intro_text(lang, state.get("name", "Student"))
+    if kind in {"clarify", "assistant"}:
+        if lang == "ar":
+            return f"{CLARIFY_TEXT[lang]}\n\n{current_question}"
+        return build_construct_aware_english_clarification(trait, prior_answer)
+    if kind == "example":
+        if lang == "en":
+            return build_construct_aware_english_example_request(trait, prior_answer)
+        return f"{EXAMPLES[trait][lang]}\n\n{current_question}"
+    if lang == "ar":
+        return "اكتب مثالًا قصيرًا من موقف مدرسي حقيقي كي نتابع."
+    return build_construct_aware_english_followup(trait, prior_answer)
 
 
 def append_user_message(state, text):
@@ -297,11 +410,11 @@ def intro_text(lang, name):
     if lang == "ar":
         return (
             f"مرحبًا {name}. أنا K2 Think V2، وسأقود مقابلة تعليمية قصيرة عن عاداتك الدراسية والاجتماعية. "
-            "أجب بجملة أو مثال من حياتك المدرسية. سأستخلص الأدلة داخليًا دون تحويلها إلى استبيان جامد."
+            "أجب بجملة أو مثال من حياتك المدرسية، وسأستخدم إجاباتك لبناء صورة تعليمية مفيدة."
         )
     return (
-        f"Hi {name}. I am K2 Think V2, and I will lead a short educational interview about your school habits. "
-        "Answer naturally with a sentence or a real example. I will extract the assessment evidence in the background."
+        f"Hi {name}. I am K2 Think V2, and I will lead a short educational interview about your school and social habits. "
+        "Answer naturally with a sentence or a real example from school life. I will use your answers to build a helpful learning profile."
     )
 
 
@@ -330,6 +443,7 @@ def get_chat_payload(state):
         "name": state["name"],
         "lang": state["lang"],
         "messages": state["messages"],
+        "trait_labels": TRAIT_LABELS,
         "item": not is_complete(state),
         "rating_options": [],
         "helper_labels": HELPERS[state["lang"]],
@@ -382,17 +496,24 @@ def build_next_question(state):
     state["current_construct"] = trait
     state["asked_constructs"].append(trait)
     base_question = QUESTION_BANK[trait][lang]
-    k2_question = generate_k2_question(
-        {
-            "lang": lang,
-            "target_construct": trait,
-            "target_label": TRAIT_LABELS[lang][trait],
-            "base_question": base_question,
-            "known_evidence_summary": compact_evidence_summary(state, lang),
-            "avoid_repeating": state.get("current_question") or "",
-        }
-    )
-    question = k2_question or base_question
+    prior_answer = last_user_answer(state)
+    if trait == "Extraversion" and not state.get("evidence") and state.get("turns", 0) == 0:
+        question = base_question
+    else:
+        k2_question = generate_k2_question(
+            {
+                "lang": lang,
+                "target_construct": trait,
+                "target_label": TRAIT_LABELS[lang][trait],
+                "base_question": base_question,
+                "last_user_answer": prior_answer,
+                "known_evidence_summary": compact_evidence_summary(state, lang),
+                "avoid_repeating": state.get("current_question") or "",
+            }
+        )
+        question = k2_question or base_question
+    if lang == "en" and is_weak_english_prompt(question):
+        question = fallback_english_question(trait, prior_answer)
     state["current_question"] = question
     state["last_options"] = []
     return {
@@ -485,18 +606,23 @@ def helper_response(state, helper_key):
     state = ensure_state_shape(state, add_initial_question=False)
     lang = state["lang"]
     trait = state.get("current_construct") or choose_next_construct(state) or TRAITS[0]
+    prior_answer = last_user_answer(state)
     count_key = f"{trait}:{helper_key}"
     state["helper_counts"][count_key] = state["helper_counts"].get(count_key, 0) + 1
     if state["helper_counts"][count_key] > 2:
-        text = "I have clarified this enough. Give one real school example so I can continue." if lang == "en" else "وضحت هذا بما يكفي. اذكر مثالًا مدرسيًا واحدًا كي نتابع."
+        text = build_construct_aware_english_example_request(trait, prior_answer) if lang == "en" else "أوضحت الفكرة بما يكفي. اذكر مثالًا مدرسيًا واحدًا كي نتابع."
         return {"kind": "assistant", "text": text, "helpers": []}
     if helper_key == "clarify":
-        return {"kind": "assistant", "text": f"{CLARIFY_TEXT[lang]}\n\n{state.get('current_question') or QUESTION_BANK[trait][lang]}", "helpers": []}
+        if lang == "en":
+            return {"kind": "clarify", "text": build_construct_aware_english_clarification(trait, prior_answer), "helpers": []}
+        return {"kind": "clarify", "text": f"{CLARIFY_TEXT[lang]}\n\n{state.get('current_question') or QUESTION_BANK[trait][lang]}", "helpers": []}
     if helper_key == "example":
-        return {"kind": "assistant", "text": f"{EXAMPLES[trait][lang]}\n\n{state.get('current_question') or QUESTION_BANK[trait][lang]}", "helpers": []}
+        if lang == "en":
+            return {"kind": "example", "text": build_construct_aware_english_example_request(trait, prior_answer), "helpers": []}
+        return {"kind": "example", "text": f"{EXAMPLES[trait][lang]}\n\n{state.get('current_question') or QUESTION_BANK[trait][lang]}", "helpers": []}
     if helper_key == "options":
         state["last_options"] = OPTIONS[trait][lang]
-        text = "Choose one if it fits, or write your own answer." if lang == "en" else "اختر خيارًا إن كان مناسبًا، أو اكتب إجابتك بطريقتك."
+        text = "Choose one if it fits, or write your own answer." if lang == "en" else "اختر ما يناسبك، أو اكتب إجابتك بأسلوبك."
         return {"kind": "options", "text": text, "helper_options": state["last_options"], "helpers": []}
     return None
 
@@ -591,20 +717,22 @@ def followup_message(state):
     state = ensure_state_shape(state, add_initial_question=False)
     lang = state["lang"]
     trait = state.get("current_construct") or choose_next_construct(state) or TRAITS[0]
+    prior_answer = last_user_answer(state)
     if lang == "ar":
-        text = f"هذا مفيد، لكن أحتاج مثالًا قصيرًا من المدرسة عن {TRAIT_LABELS[lang][trait]}. ماذا حدث فعلًا؟"
+        text = f"هذا مفيد. أحتاج مثالًا قصيرًا من المدرسة عن {TRAIT_LABELS[lang][trait]}. ماذا حدث فعلًا؟"
     else:
-        text = f"That helps, but I need one short school example about {TRAIT_LABELS[lang][trait]}. What actually happened?"
+        text = build_construct_aware_english_followup(trait, prior_answer)
     return {"kind": "followup", "text": text, "helpers": list(HELPERS[lang].values())}
 
 
 def insufficient_answer_message(state):
     state = ensure_state_shape(state, add_initial_question=False)
     lang = state["lang"]
+    trait = state.get("current_construct") or choose_next_construct(state) or TRAITS[0]
     if lang == "ar":
-        text = "لم أحصل بعد على دليل كافٍ. اكتب جملة عن موقف مدرسي حقيقي، أو اطلب خيارات إذا أردت."
+        text = "أحتاج إلى تفصيل أكثر. اكتب جملة عن موقف مدرسي حقيقي، أو اطلب خيارات إذا أردت."
     else:
-        text = "I do not have enough evidence yet. Write one sentence about a real school situation, or ask for options."
+        text = build_construct_aware_english_clarification(trait, last_user_answer(state))
     return {"kind": "assistant", "text": text, "helpers": list(HELPERS[lang].values())}
 
 
@@ -615,8 +743,8 @@ def transition_text(lang, evidence):
         if label not in traits:
             traits.append(label)
     if lang == "ar":
-        return "سجلت دليلًا مفيدًا عن: " + "، ".join(traits) + "."
-    return "I captured useful evidence about: " + ", ".join(traits) + "."
+        return "اتضحت لدي مؤشرات مفيدة عن: " + "، ".join(traits) + "."
+    return "Thanks, that gives me a clearer picture of: " + ", ".join(traits) + "."
 
 
 def should_finish(state):
@@ -631,7 +759,7 @@ def completion_message(state):
     state = ensure_state_shape(state, add_initial_question=False)
     lang = state["lang"]
     if state.get("partial"):
-        text = "أنهيت الاختبار الآن. سأعرض تقريرًا جزئيًا يميز بين الأدلة القوية وما يحتاج إلى إدخال إضافي." if lang == "ar" else "You ended the test now. I will show a partial report that separates supported evidence from areas needing more input."
+        text = "أنهيت التقييم الآن. سأعرض تقريرًا جزئيًا يوضح ما تدعمه الإجابات الحالية وما يحتاج إلى توضيح إضافي." if lang == "ar" else "You ended the test now. I will show a partial report that separates supported evidence from areas needing more input."
     else:
         text = "اكتملت المقابلة التعليمية. سأعرض التقرير الآن." if lang == "ar" else "The educational interview is complete. I will show the report now."
     return {"kind": "completion", "text": text, "helpers": []}
@@ -654,6 +782,7 @@ def get_result_payload(state):
         "educator_report": educator_report,
         "assistant_summary": build_result_context(scores, lang, state),
         "messages": state["messages"],
+        "trait_labels": TRAIT_LABELS,
         "evidence": state.get("evidence", []),
         "partial": state.get("partial", False),
     }
@@ -682,7 +811,7 @@ def confidence_summary(state):
         elif confidence >= 0.38 and status["evidence_count"] >= 1:
             label, label_ar, group = "moderate evidence", "دليل متوسط", "moderate"
         else:
-            label, label_ar, group = "needs more input", "يحتاج إلى مدخلات أكثر", "insufficient"
+            label, label_ar, group = "needs more input", "يحتاج إلى إجابات أكثر", "insufficient"
         summary[trait] = {
             "confidence": confidence,
             "evidence_count": status["evidence_count"],
@@ -719,6 +848,7 @@ def build_student_report(scores, confidence, lang, partial):
     for trait, data in scores.items():
         conf = confidence[trait]
         summary[trait] = {
+            "label": trait_label(trait, lang),
             "band": data["band"],
             "score_percent": data["percent"],
             "description": descriptions[lang][data["band"]],
@@ -742,7 +872,7 @@ def build_educator_report(scores, confidence, lang):
             note = f"{TRAIT_LABELS[lang][trait]}: {conf['label_ar']} من {conf['evidence_count']} دليل. قدّر الدعم وفق هذا المستوى من الثقة."
         else:
             note = f"{trait}: {conf['label']} from {conf['evidence_count']} evidence point(s). Match support to this confidence level."
-        notes[trait] = {"band": data["band"], "score_percent": data["percent"], "note": note, **conf}
+        notes[trait] = {**conf, "label": trait_label(trait, lang), "band": data["band"], "score_percent": data["percent"], "note": note}
     disclaimer = {
         "en": "For classroom support only; collect more evidence before high-stakes decisions.",
         "ar": "للدعم التعليمي فقط؛ اجمع أدلة إضافية قبل أي قرار عالي الأثر.",

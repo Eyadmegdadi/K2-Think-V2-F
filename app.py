@@ -13,6 +13,7 @@ from k2think.engine import (
     restore_state,
     save_state,
 )
+from k2think.labels import TRAIT_LABELS
 from k2think.k2_adapter import test_connection
 from voice.routes.speak import speak_bp
 from voice.routes.transcribe import transcribe_bp
@@ -52,7 +53,7 @@ app.register_blueprint(transcribe_bp)
 
 @app.context_processor
 def inject_voice_config():
-    return {"voice_config": get_runtime_voice_config()}
+    return {"voice_config": get_runtime_voice_config(), "trait_labels": TRAIT_LABELS}
 
 
 @app.route("/health")

@@ -3,14 +3,14 @@
 <section class="hero">
   <div class="hero-copy">
     <p class="eyebrow">IPIP-50 Big Five only</p>
-    <h1>{{ 'محادثة تعليمية ذكية للشخصية الكبرى' if (state and state.lang=='ar') else 'A showcase-ready educational conversation for the Big Five' }}</h1>
+    <h1>{{ 'محادثة تعليمية ذكية لسمات الشخصية الخمس' if (state and state.lang=='ar') else 'A showcase-ready educational conversation for the Big Five' }}</h1>
     <p class="lede">
-      {{ 'تجربة محادثة طبيعية بقيادة K2 للتوضيح والأمثلة، مع تسجيل حتمي للنتائج وتقرير للطالب وملخص للمعلّم.' if (state and state.lang=='ar') else 'Natural conversation, K2-style clarification and examples, deterministic scoring, and a student plus educator report.' }}
+      {{ 'تجربة محادثة طبيعية يقودها K2 بأسئلة مفتوحة وتوضيحات عند الحاجة، مع تقرير تعليمي للطالب وملخص موجز للمعلم.' if (state and state.lang=='ar') else 'Natural conversation, K2-style clarification and examples, deterministic scoring, and a student plus educator report.' }}
     </p>
     <ul class="feature-list">
       <li>{{ '50 عبارة من IPIP-50' if (state and state.lang=='ar') else '50 IPIP-50 statements' }}</li>
       <li>{{ 'العربية والإنجليزية' if (state and state.lang=='ar') else 'Arabic and English' }}</li>
-      <li>{{ 'أزرار مساعدة قابلة للنقر' if (state and state.lang=='ar') else 'Clickable helper chips' }}</li>
+      <li>{{ 'خيارات مساعدة واضحة وقابلة للنقر' if (state and state.lang=='ar') else 'Clickable helper chips' }}</li>
       <li>{{ 'تقرير للطالب وملخص للمعلّم' if (state and state.lang=='ar') else 'Student report + educator summary' }}</li>
     </ul>
   </div>
@@ -36,7 +36,7 @@
       <a class="secondary-link" href="{{ url_for('chat') }}">{{ 'متابعة الجلسة' if state.lang=='ar' else 'Continue session' }}</a>
     {% endif %}
     <p class="voice-note-inline">
-      {{ 'يدعم التطبيق نطقًا عربيًا صحيحًا وميكروفونًا احتياطيًا من داخل المحادثة.' if (state and state.lang=='ar') else 'The conversation page includes Arabic TTS selection and microphone fallback.' }}
+      {{ 'يمكن استخدام القراءة الصوتية أو الإجابة بالصوت داخل المحادثة عند توفرها في المتصفح.' if (state and state.lang=='ar') else 'The conversation page includes Arabic TTS selection and microphone fallback.' }}
     </p>
     <div class="k2-check">
       <div class="k2-check-header">

@@ -23,7 +23,6 @@
   const voiceToggle = document.getElementById('voice-toggle');
   const micToggle = document.getElementById('mic-toggle');
   const voiceStatePill = document.getElementById('voice-state-pill');
-  const voiceStatus = document.getElementById('voice-status');
   const k2Button = document.getElementById('k2-test-button');
   const k2Status = document.getElementById('k2-status');
   const k2Result = document.getElementById('k2-result');
@@ -50,8 +49,15 @@
   }
 
   function setStatus(message, pillMessage) {
-    if (voiceStatus) voiceStatus.textContent = message;
     if (voiceStatePill) voiceStatePill.textContent = pillMessage || message;
+  }
+
+  function getArabicVoices() {
+    return state.voices.filter((voice) => {
+      const lang = String(voice.lang || '').toLowerCase();
+      const name = String(voice.name || '').toLowerCase();
+      return lang.startsWith('ar') || name.includes('arabic');
+    });
   }
 
   function updateDiagnostics() {
@@ -81,14 +87,109 @@
   function latestAssistantBubbleText() {
     if (!chatLog) return '';
     const bubbles = Array.from(chatLog.querySelectorAll('.bubble.assistant, .bubble.completion'));
-    return bubbles.length ? bubbles[bubbles.length - 1].innerText.trim() : '';
+    if (!bubbles.length) return '';
+    const latest = bubbles[bubbles.length - 1];
+    return (latest.dataset.spokenText || latest.innerText || '').trim();
   }
 
-  function getArabicVoices() {
-    return state.voices.filter((voice) => {
-      const lang = String(voice.lang || '').toLowerCase();
-      const name = String(voice.name || '').toLowerCase();
-      return lang.startsWith('ar') || name.includes('arabic');
+  function isUserNearBottom(container = chatLog, threshold = 96) {
+    if (!container) return true;
+    const remaining = container.scrollHeight - container.scrollTop - container.clientHeight;
+    return remaining <= threshold;
+  }
+
+  function scrollChatToBottom(options = {}) {
+    if (!chatLog) return;
+    const { force = false, smooth = true } = options;
+    if (!force && !isUserNearBottom(chatLog)) return;
+    chatLog.scrollTo({
+      top: chatLog.scrollHeight,
+      behavior: smooth ? 'smooth' : 'auto',
+    });
+  }
+
+  function renderConversationHistory(container = chatLog) {
+    if (!container) return;
+    container.dataset.historyMode = 'full';
+  }
+
+  function preserveHistoryButFocusLatest(options = {}) {
+    renderConversationHistory(chatLog);
+    scrollChatToBottom(options);
+  }
+
+  function appendChatMessage(role, text, options = {}) {
+    if (!chatLog) return null;
+    const article = document.createElement('article');
+    article.className = `bubble ${role === 'user' ? 'user' : 'assistant'}`;
+    article.dataset.role = role === 'user' ? 'user' : 'assistant';
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text || '';
+    article.appendChild(paragraph);
+    chatLog.appendChild(article);
+    preserveHistoryButFocusLatest({ force: true, smooth: options.smooth !== false });
+    return article;
+  }
+
+  function normalizeArabicTraitLabels(text) {
+    const social = 'التفاعل الاجتماعي';
+  const openness = 'الانفتاح على الخبرة';
+  return String(text || '')
+    .replace(/الانبساط/g, social)
+    .replace(/الانفتاح الاجتماعي/g, social)
+    .replace(/الانفتاح(?!\s+على\s+الخبرة)/g, openness)
+    .replace(/الانفتاح على الأفكار/g, openness);
+  }
+
+  function updateTraitLabels(root = document) {
+    if (!root || typeof document.createTreeWalker !== 'function') return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      const normalized = normalizeArabicTraitLabels(node.nodeValue);
+      if (normalized !== node.nodeValue) node.nodeValue = normalized;
+    });
+  }
+
+  function bindChatScrollState() {
+    if (!chatLog) return;
+    chatLog.addEventListener('scroll', () => {
+      chatLog.dataset.userNearBottom = isUserNearBottom(chatLog) ? 'true' : 'false';
+    }, { passive: true });
+    chatLog.dataset.userNearBottom = isUserNearBottom(chatLog) ? 'true' : 'false';
+  }
+
+  function stripPromptLeakage(text) {
+    const raw = String(text || '');
+    const blocked = [
+      'the user is asking',
+      'target_construct',
+      'target_label',
+      'known_evidence_summary',
+      'avoid_repeating',
+      'base_question',
+      'write exactly one',
+      'do not mention scores',
+      'questionnaire mechanics',
+      'json with fields',
+    ];
+    const lower = raw.toLowerCase();
+    if (!blocked.some((token) => lower.includes(token))) return raw;
+    const withoutJson = raw.replace(/\{[\s\S]*?\}/g, ' ');
+    const candidates = withoutJson
+      .split(/(?<=[?؟])\s+|\n+/)
+      .map((part) => part.replace(/^(the user is asking|question|final answer|student-visible output)\s*:?\s*/i, '').trim())
+      .filter((part) => part.includes('?') && !blocked.some((token) => part.toLowerCase().includes(token)));
+    return candidates.length ? candidates[candidates.length - 1] : '';
+  }
+
+  function sanitizeRenderedAssistantMessages() {
+    if (!chatLog) return;
+    chatLog.querySelectorAll('.bubble.assistant .bubble-text, .bubble.completion .bubble-text').forEach((node) => {
+      const original = node.textContent;
+      const cleaned = stripPromptLeakage(original);
+      if (cleaned !== original) node.textContent = cleaned || tr('صف موقفًا مدرسيًا حديثًا مرتبطًا بالسؤال السابق، مثل مشروع أو نقاش صفي أو موعد تسليم.', 'Describe one recent school moment related to the question above, such as a project, class discussion, or deadline.');
     });
   }
 
@@ -157,12 +258,12 @@
   }
 
   function prepareArabicSpeechText(text) {
-    const cleaned = String(text || '')
+    const cleaned = normalizeArabicTraitLabels(String(text || ''))
       .replace(/<[^>]+>/g, ' ')
       .replace(/\b(K2 Think V2|IPIP-50|Big Five|Student report|Educator summary|Educational conversation|Voice input|Enable voice|Disable voice|Test connection|Arabic|English|TTS|SpeechRecognition|MediaRecorder)\b/gi, ' ')
       .replace(/\bQuestion\s+\d+\s+of\s+\d+\b/gi, ' ')
       .replace(/السؤال\s+[\d٠-٩]+\s+من\s+[\d٠-٩]+/g, ' ')
-      .replace(/[A-Za-z][A-Za-z0-9'’_-]*/g, ' ')
+      .replace(/[A-Za-z][A-Za-z0-9'_-]*/g, ' ')
       .replace(/[0-9]+/g, ' ')
       .replace(/[()[\]{}<>#@*_~=^`|/\\]/g, ' ')
       .replace(/[.!]+/g, ' ')
@@ -209,7 +310,7 @@
     const cleaned = cleanSpeechText(text, lang);
     if (!cleaned) return;
     stopAllSpeech();
-    setStatus(tr('جارٍ النطق...', 'Speaking...'), tr('يتحدث', 'Speaking'));
+    setStatus(tr('جار القراءة الصوتية...', 'Speaking...'), tr('تتم القراءة', 'Speaking'));
 
     try {
       if (lang === 'ar') {
@@ -237,7 +338,7 @@
     } catch (error) {
       state.lastTtsError = String(error.message || error);
       updateDiagnostics();
-      setStatus(tr('تعذر نطق الرسالة', 'Could not speak message'));
+      setStatus(tr('تعذرت القراءة الصوتية', 'Could not speak message'));
     }
   }
 
@@ -277,7 +378,7 @@
       try {
         state.recognition.stop();
       } catch (error) {
-        // ignore
+        // Ignore stop races from browser speech recognition.
       }
       state.recognition = null;
     }
@@ -297,7 +398,7 @@
     if (!state.mediaRecorderAvailable || !(await ensureMicPermission())) return;
     state.currentInputMode = 'recorder';
     state.recorderChunks = [];
-    setStatus(tr('جارٍ تسجيل الصوت...', 'Recording audio...'));
+    setStatus(tr('جار تسجيل الصوت...', 'Recording audio...'));
     updateDiagnostics();
 
     const recorder = new MediaRecorder(state.micStream);
@@ -307,7 +408,7 @@
     };
     recorder.onstop = async () => {
       state.currentInputMode = 'transcribing';
-      setStatus(tr('جارٍ التفريغ...', 'Transcribing...'));
+      setStatus(tr('جار تحويل الصوت إلى نص...', 'Transcribing...'));
       updateDiagnostics();
       try {
         const blob = new Blob(state.recorderChunks, { type: recorder.mimeType || 'audio/webm' });
@@ -322,7 +423,7 @@
         submitConversationMessage(transcript);
       } catch (error) {
         state.lastMicError = String(error.message || error);
-        setStatus(tr('تعذر تفريغ الصوت', 'Could not transcribe audio'));
+        setStatus(tr('تعذر تحويل الصوت إلى نص', 'Could not transcribe audio'));
       } finally {
         stopListening();
       }
@@ -378,7 +479,7 @@
     if (!voiceToggle) return;
     voiceToggle.addEventListener('click', async () => {
       state.voiceEnabled = !state.voiceEnabled;
-      voiceToggle.textContent = state.voiceEnabled ? tr('إيقاف الصوت', 'Disable voice') : tr('تشغيل الصوت', 'Enable voice');
+      voiceToggle.textContent = state.voiceEnabled ? tr('إيقاف القراءة الصوتية', 'Disable voice') : tr('تشغيل القراءة الصوتية', 'Enable voice');
       if (state.voiceEnabled) {
         await speakText(latestAssistantBubbleText(), isArabicPage ? 'ar' : 'en');
       } else {
@@ -391,7 +492,7 @@
     if (!micToggle) return;
     if (!state.speechRecognitionAvailable && !state.mediaRecorderAvailable) {
       micToggle.disabled = true;
-      micToggle.textContent = tr('الإدخال الصوتي غير مدعوم', 'Voice input not supported');
+      micToggle.textContent = tr('الإجابة الصوتية غير مدعومة', 'Voice input not supported');
       return;
     }
     micToggle.addEventListener('click', startListening);
@@ -412,7 +513,7 @@
   function bindK2TestButton() {
     if (!k2Button) return;
     k2Button.addEventListener('click', async () => {
-      if (k2Status) k2Status.textContent = tr('جارٍ الاختبار...', 'Testing...');
+      if (k2Status) k2Status.textContent = tr('جار الاختبار...', 'Testing...');
       if (k2Result) k2Result.textContent = '';
       try {
         const response = await fetch('/api/k2/test', { method: 'POST' });
@@ -431,6 +532,10 @@
     bindMicToggle();
     bindInputAutoSubmit();
     bindK2TestButton();
+    bindChatScrollState();
+    updateTraitLabels(document);
+    sanitizeRenderedAssistantMessages();
+    preserveHistoryButFocusLatest({ force: true, smooth: false });
     updateDiagnostics();
     await loadVoices();
     setStatus(tr('جاهز', 'Ready'));
@@ -442,6 +547,15 @@
     getArabicVoices,
     selectBestArabicVoice,
     prepareArabicSpeechText,
+    appendChatMessage,
+    renderConversationHistory,
+    scrollChatToBottom,
+    isUserNearBottom,
+    preserveHistoryButFocusLatest,
+    updateTraitLabels,
+    normalizeArabicTraitLabels,
+    stripPromptLeakage,
+    sanitizeRenderedAssistantMessages,
     speakText,
     startListening,
     stopListening,

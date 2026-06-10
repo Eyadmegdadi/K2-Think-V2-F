@@ -195,8 +195,7 @@ button:hover, .secondary-link:hover { transform: translateY(-1px); filter: brigh
   margin-bottom: 14px;
 }
 .voice-toolbar button { padding: 10px 14px; }
-.voice-note, .voice-status { color: var(--muted); font-size: 0.95rem; }
-.voice-status { margin-top: 12px; }
+.voice-note { color: var(--muted); font-size: 0.95rem; }
 .voice-state-row {
   display: flex;
   align-items: center;

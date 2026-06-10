@@ -17,17 +17,16 @@
     <h2>{{ 'ما تدعمه الأدلة الآن' if lang=='ar' else 'What the evidence supports now' }}</h2>
     <p class="disclaimer">{{ student_report.disclaimer['ar'] if lang=='ar' else student_report.disclaimer['en'] }}</p>
     <div class="trait-stack">
-      {% set trait_labels_ar = {'Extraversion':'الانبساط','Agreeableness':'التوافق','Conscientiousness':'الانضباط','Emotional Stability':'الثبات الانفعالي','Intellect':'الانفتاح على الأفكار'} %}
       {% for trait,info in student_report.summary.items() %}
       <div class="trait-card {% if info.needs_more_input %}needs-input{% endif %}">
         <div class="trait-head">
-          <strong>{{ trait_labels_ar[trait] if lang=='ar' else trait }}</strong>
+          <strong>{{ info.label }}</strong>
           <span>{{ info.confidence_label }} · {{ info.evidence_count }} {{ 'أدلة' if lang=='ar' else 'evidence' }}</span>
         </div>
         <div class="trait-head compact-head">
           <span>{{ info.band }} · {{ info.score_percent }}%</span>
           {% if info.needs_more_input %}
-            <em>{{ 'يحتاج إلى مدخلات أكثر' if lang=='ar' else 'needs more input' }}</em>
+            <em>{{ 'يحتاج إلى إجابات أكثر' if lang=='ar' else 'needs more input' }}</em>
           {% endif %}
         </div>
         <p>{{ info.description }}</p>
@@ -41,11 +40,10 @@
     <h2>{{ 'ملخص المعلم' if lang=='ar' else 'Educator summary' }}</h2>
     <p class="disclaimer">{{ educator_report.disclaimer['ar'] if lang=='ar' else educator_report.disclaimer['en'] }}</p>
     <div class="trait-stack compact">
-      {% set trait_labels_ar = {'Extraversion':'الانبساط','Agreeableness':'التوافق','Conscientiousness':'الانضباط','Emotional Stability':'الثبات الانفعالي','Intellect':'الانفتاح على الأفكار'} %}
       {% for trait,info in educator_report.overview.items() %}
       <div class="trait-card">
         <div class="trait-head">
-          <strong>{{ trait_labels_ar[trait] if lang=='ar' else trait }}</strong>
+          <strong>{{ info.label }}</strong>
           <span>{{ info.score_percent }}%</span>
         </div>
         <p>{{ info.note }}</p>
@@ -55,15 +53,15 @@
   </article>
 
   <article class="result-card">
-    <h2>{{ 'ما يحتاج إلى دقة إضافية' if lang=='ar' else 'What would improve precision' }}</h2>
+    <h2>{{ 'ما يحتاج إلى توضيح إضافي' if lang=='ar' else 'What would improve precision' }}</h2>
     <ul class="summary-lines">
       {% for trait,info in confidence.items() %}
         {% if info.needs_more_input %}
-        <li>{{ trait_labels_ar[trait] if lang=='ar' else trait }}: {{ 'إجابة أو مثال إضافي سيحسن الثقة.' if lang=='ar' else 'one more answer or example would improve confidence.' }}</li>
+        <li>{{ trait_labels[lang][trait] }}: {{ 'إجابة أو مثال إضافي سيزيد وضوح النتيجة.' if lang=='ar' else 'one more answer or example would improve confidence.' }}</li>
         {% endif %}
       {% endfor %}
     </ul>
-    <h2>{{ 'كيف بُني التقرير' if lang=='ar' else 'How the report was built' }}</h2>
+    <h2>{{ 'كيف بني التقرير' if lang=='ar' else 'How the report was built' }}</h2>
     <ul class="summary-lines">
       {% for line in assistant_summary.lines %}
       <li>{{ line }}</li>
