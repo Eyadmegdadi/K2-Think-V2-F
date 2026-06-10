@@ -12,47 +12,70 @@
   <a class="secondary-link" href="{{ url_for('chat') }}">{{ 'العودة إلى المحادثة' if lang=='ar' else 'Back to conversation' }}</a>
 </section>
 
+<div class="report-actions" {% if lang=='ar' %}dir="rtl"{% endif %}>
+  <button type="button" class="print-report-btn" data-print-report>{{ 'طباعة التقرير' if lang=='ar' else 'Print report' }}</button>
+</div>
+
+<section class="report-overview" {% if lang=='ar' %}dir="rtl"{% endif %}>
+  {% for trait,info in student_report.summary.items() %}
+  <article class="summary-card {% if info.needs_more_input %}needs-input{% endif %}">
+    <span>{{ info.label }}</span>
+    <strong>{{ info.score_percent }}%</strong>
+    <div class="mini-meter"><span style="width: {{ info.score_percent }}%"></span></div>
+    <em>{{ info.confidence_label }} · {{ info.evidence_count }} {{ 'أدلة' if lang=='ar' else 'evidence' }}</em>
+  </article>
+  {% endfor %}
+</section>
+
+<nav class="report-tabs" {% if lang=='ar' %}dir="rtl"{% endif %} aria-label="{{ 'أقسام التقرير' if lang=='ar' else 'Report sections' }}">
+  <button type="button" class="active" data-report-tab="student">{{ 'تقرير الطالب' if lang=='ar' else 'Student report' }}</button>
+  <button type="button" data-report-tab="educator">{{ 'ملخص المعلم' if lang=='ar' else 'Educator summary' }}</button>
+  <button type="button" data-report-tab="method">{{ 'كيف بني التقرير' if lang=='ar' else 'How it was built' }}</button>
+</nav>
+
 <section class="result-grid" {% if lang=='ar' %}dir="rtl"{% endif %}>
-  <article class="result-card span-2">
+  <article class="result-card span-2 report-panel active" data-report-panel="student">
     <h2>{{ 'ما تدعمه الأدلة الآن' if lang=='ar' else 'What the evidence supports now' }}</h2>
     <p class="disclaimer">{{ student_report.disclaimer['ar'] if lang=='ar' else student_report.disclaimer['en'] }}</p>
     <div class="trait-stack">
       {% for trait,info in student_report.summary.items() %}
-      <div class="trait-card {% if info.needs_more_input %}needs-input{% endif %}">
-        <div class="trait-head">
+      <details class="trait-card {% if info.needs_more_input %}needs-input{% endif %}" open>
+        <summary class="trait-head">
           <strong>{{ info.label }}</strong>
           <span>{{ info.confidence_label }} · {{ info.evidence_count }} {{ 'أدلة' if lang=='ar' else 'evidence' }}</span>
-        </div>
+        </summary>
         <div class="trait-head compact-head">
           <span>{{ info.band }} · {{ info.score_percent }}%</span>
           {% if info.needs_more_input %}
             <em>{{ 'يحتاج إلى إجابات أكثر' if lang=='ar' else 'needs more input' }}</em>
           {% endif %}
         </div>
+        <div class="mini-meter wide"><span style="width: {{ info.score_percent }}%"></span></div>
         <p>{{ info.description }}</p>
         <p class="support-line">{{ info.suggestion }}</p>
-      </div>
+      </details>
       {% endfor %}
     </div>
   </article>
 
-  <article class="result-card">
+  <article class="result-card span-2 report-panel" data-report-panel="educator">
     <h2>{{ 'ملخص المعلم' if lang=='ar' else 'Educator summary' }}</h2>
     <p class="disclaimer">{{ educator_report.disclaimer['ar'] if lang=='ar' else educator_report.disclaimer['en'] }}</p>
     <div class="trait-stack compact">
       {% for trait,info in educator_report.overview.items() %}
-      <div class="trait-card">
-        <div class="trait-head">
+      <details class="trait-card" open>
+        <summary class="trait-head">
           <strong>{{ info.label }}</strong>
           <span>{{ info.score_percent }}%</span>
-        </div>
+        </summary>
+        <div class="mini-meter wide"><span style="width: {{ info.score_percent }}%"></span></div>
         <p>{{ info.note }}</p>
-      </div>
+      </details>
       {% endfor %}
     </div>
   </article>
 
-  <article class="result-card">
+  <article class="result-card span-2 report-panel" data-report-panel="method">
     <h2>{{ 'ما يحتاج إلى توضيح إضافي' if lang=='ar' else 'What would improve precision' }}</h2>
     <ul class="summary-lines">
       {% for trait,info in confidence.items() %}

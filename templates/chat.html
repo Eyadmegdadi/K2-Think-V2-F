@@ -1,40 +1,45 @@
 {% extends 'base.html' %}
 {% block content %}
 <header class="chat-header">
-  <div>
+  <div class="header-copy">
     <p class="eyebrow">{{ 'مقابلة تعليمية موجهة من K2' if lang=='ar' else 'K2-led educational interview' }}</p>
     <h1>K2 Think V2</h1>
     <p class="subtle">
-      {{ 'أجب بطريقة طبيعية مستخدمًا موقفًا مدرسيًا حقيقيًا. يختار K2 السؤال التالي وفق ما يحتاج إلى توضيح إضافي.' if lang=='ar' else 'Answer naturally. K2 extracts multiple evidence points from your answer and chooses the next question based on what is still uncertain.' }}
+      {{ 'أجب بطريقة طبيعية من موقف مدرسي حقيقي. سيختار K2 السؤال التالي حسب ما يحتاج إلى توضيح إضافي.' if lang=='ar' else 'Answer naturally from a real school moment. K2 extracts evidence from your answer and chooses the next step based on what is still uncertain.' }}
     </p>
   </div>
   <div class="progress-card">
+    <div class="progress-kicker">{{ 'تقدمك الآن' if lang=='ar' else 'Your progress' }}</div>
     <div class="progress-meta">
       <span>{{ 'سمات ذات أدلة كافية' if lang=='ar' else 'Supported traits' }}: {{ progress.done }}/{{ progress.total }}</span>
       <span>{{ progress.percent }}%</span>
     </div>
-    <div class="progress-bar"><span style="width: {{ progress.percent }}%"></span></div>
-    <p>{{ 'الأسئلة المتبقية تقريبًا' if lang=='ar' else 'Estimated remaining questions' }}: {{ progress.remaining }}</p>
-    <p>{{ 'الوقت التقريبي المتبقي' if lang=='ar' else 'Estimated remaining time' }}: {{ estimated_time }} {{ 'دقائق' if lang=='ar' else 'minutes' }}</p>
+    <div class="progress-bar" aria-label="{{ progress.percent }}%">
+      <span style="width: {{ progress.percent }}%"></span>
+    </div>
+    <div class="progress-details">
+      <span>{{ 'أسئلة متبقية تقريبًا' if lang=='ar' else 'Questions left' }}: {{ progress.remaining }}</span>
+      <span>{{ 'وقت متبقٍ تقريبًا' if lang=='ar' else 'Time left' }}: {{ estimated_time }} {{ 'دقائق' if lang=='ar' else 'min' }}</span>
+    </div>
   </div>
 </header>
 
 <main class="chat-layout" {% if lang=='ar' %}dir="rtl"{% endif %}>
-  <section class="chat-panel">
+  <section class="chat-panel" aria-label="{{ 'المحادثة' if lang=='ar' else 'Conversation' }}">
     <div class="voice-toolbar">
-      <button type="button" id="voice-toggle">{{ 'تشغيل القراءة الصوتية' if lang=='ar' else 'Enable voice' }}</button>
-      <button type="button" id="mic-toggle">{{ 'الإجابة بالصوت' if lang=='ar' else 'Voice input' }}</button>
+      <button type="button" id="voice-toggle" class="control-button" data-feedback="voice">{{ 'تشغيل القراءة الصوتية' if lang=='ar' else 'Enable voice' }}</button>
+      <button type="button" id="mic-toggle" class="control-button" data-feedback="mic">{{ 'الإجابة بالصوت' if lang=='ar' else 'Voice input' }}</button>
       <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
         <input type="hidden" name="helper" value="end_test">
-        <button type="submit" class="end-test-btn">{{ 'إنهاء التقييم الآن' if lang=='ar' else 'End test now' }}</button>
+        <button type="submit" class="end-test-btn" data-submitting="{{ 'جارٍ إنهاء التقييم...' if lang=='ar' else 'Ending...' }}">{{ 'إنهاء التقييم الآن' if lang=='ar' else 'End test now' }}</button>
       </form>
-      <span class="voice-note">{{ 'استخدام الصوت اختياري، ولا يؤثر في آلية التقييم.' if lang=='ar' else 'Voice input and output are optional and do not change the assessment logic.' }}</span>
+      <span class="voice-note">{{ 'استخدام الصوت اختياري ولا يغير آلية التقييم.' if lang=='ar' else 'Voice is optional and does not change the assessment logic.' }}</span>
     </div>
     <div class="voice-state-row">
       <span class="voice-pill" id="voice-state-pill">{{ 'جاهز' if lang=='ar' else 'Ready' }}</span>
     </div>
 
-    <div class="evidence-strip">
+    <div class="evidence-strip" aria-label="{{ 'ملخص الأدلة' if lang=='ar' else 'Evidence summary' }}">
       {% for trait,status in construct_status.items() %}
       <div class="evidence-chip {% if status.confidence >= 0.68 and status.evidence_count >= 2 %}strong{% elif status.evidence_count %}partial{% endif %}">
         <span>{{ trait_labels[lang][trait] }}</span>
@@ -53,26 +58,32 @@
     </div>
 
     {% if item %}
-    <div class="helper-row">
-      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
-        <input type="hidden" name="helper" value="clarify">
-        <button type="submit">{{ helper_labels['clarify'] }}</button>
-      </form>
-      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
-        <input type="hidden" name="helper" value="example">
-        <button type="submit">{{ helper_labels['example'] }}</button>
-      </form>
-      <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
-        <input type="hidden" name="helper" value="options">
-        <button type="submit">{{ helper_labels['options'] }}</button>
-      </form>
+    <div class="helper-panel">
+      <div class="helper-panel-head">
+        <strong>{{ 'تحتاج مساعدة؟' if lang=='ar' else 'Need a quick help step?' }}</strong>
+        <span>{{ 'اختر توضيحًا أو مثالًا أو خيارات.' if lang=='ar' else 'Choose a clarification, example, or options.' }}</span>
+      </div>
+      <div class="helper-row">
+        <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+          <input type="hidden" name="helper" value="clarify">
+          <button type="submit" data-submitting="{{ 'جارٍ التوضيح...' if lang=='ar' else 'Clarifying...' }}">{{ helper_labels['clarify'] }}</button>
+        </form>
+        <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+          <input type="hidden" name="helper" value="example">
+          <button type="submit" data-submitting="{{ 'جارٍ إعداد مثال...' if lang=='ar' else 'Finding example...' }}">{{ helper_labels['example'] }}</button>
+        </form>
+        <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
+          <input type="hidden" name="helper" value="options">
+          <button type="submit" data-submitting="{{ 'جارٍ عرض الخيارات...' if lang=='ar' else 'Loading options...' }}">{{ helper_labels['options'] }}</button>
+        </form>
+      </div>
     </div>
 
     {% if helper_options %}
     <div class="option-panel">
       {% for option in helper_options %}
       <form action="{{ url_for('chat_send') }}" method="post" class="chip-form">
-        <button type="submit" name="option" value="{{ option }}">{{ option }}</button>
+        <button type="submit" name="option" value="{{ option }}" data-submitting="{{ 'جارٍ حفظ اختيارك...' if lang=='ar' else 'Saving choice...' }}">{{ option }}</button>
       </form>
       {% endfor %}
     </div>
@@ -81,15 +92,15 @@
     <form action="{{ url_for('chat_send') }}" method="post" class="answer-form">
       <div class="freeform-row">
         <input type="text" name="message" placeholder="{{ 'اكتب إجابة قصيرة من موقف مدرسي حقيقي' if lang=='ar' else 'Write an open answer from a real school situation' }}" autocomplete="off" autofocus>
-        <button type="submit">{{ 'إرسال' if lang=='ar' else 'Send' }}</button>
+        <button type="submit" data-submitting="{{ 'جارٍ الإرسال...' if lang=='ar' else 'Sending...' }}">{{ 'إرسال' if lang=='ar' else 'Send' }}</button>
       </div>
     </form>
 
-    <div class="diagnostics-panel" id="voice-diagnostics" {% if not voice_config.diagnosticsEnabled %}hidden{% endif %}>
-      <div class="diagnostics-head">
+    <details class="diagnostics-panel dev-diagnostics" id="voice-diagnostics" {% if not voice_config.diagnosticsEnabled %}hidden{% endif %}>
+      <summary class="diagnostics-head">
         <strong>{{ 'مؤشرات الصوت' if lang=='ar' else 'Diagnostics' }}</strong>
         <span>{{ 'للمراجعة الفنية' if lang=='ar' else 'Dev mode' }}</span>
-      </div>
+      </summary>
       <div class="diagnostics-grid">
         <div><span>{{ 'إتاحة القراءة الصوتية' if lang=='ar' else 'Speech synthesis supported' }}</span><strong id="diag-speech-supported">-</strong></div>
         <div><span>{{ 'الأصوات المتاحة' if lang=='ar' else 'Voices loaded' }}</span><strong id="diag-voices-loaded">0</strong></div>
@@ -105,7 +116,7 @@
         <div><span>{{ 'آخر خطأ في الميكروفون' if lang=='ar' else 'Last mic error' }}</span><strong id="diag-last-mic-error">-</strong></div>
         <div><span>{{ 'آخر خطأ في القراءة الصوتية' if lang=='ar' else 'Last TTS error' }}</span><strong id="diag-last-tts-error">-</strong></div>
       </div>
-    </div>
+    </details>
     {% else %}
       <div class="final-callout">
         <a href="{{ url_for('results') }}">{{ 'عرض التقرير' if lang=='ar' else 'View report' }}</a>

@@ -3,15 +3,15 @@
 <section class="hero">
   <div class="hero-copy">
     <p class="eyebrow">IPIP-50 Big Five only</p>
-    <h1>{{ 'محادثة تعليمية ذكية لسمات الشخصية الخمس' if (state and state.lang=='ar') else 'A showcase-ready educational conversation for the Big Five' }}</h1>
+    <h1>{{ 'محادثة تعليمية ذكية لسمات الشخصية الخمس' if (state and state.lang=='ar') else 'A guided Big Five conversation for students' }}</h1>
     <p class="lede">
-      {{ 'تجربة محادثة طبيعية يقودها K2 بأسئلة مفتوحة وتوضيحات عند الحاجة، مع تقرير تعليمي للطالب وملخص موجز للمعلم.' if (state and state.lang=='ar') else 'Natural conversation, K2-style clarification and examples, deterministic scoring, and a student plus educator report.' }}
+      {{ 'تجربة محادثة طبيعية يقودها K2 بأسئلة مفتوحة ومساعدة عند الحاجة، مع تقرير تعليمي للطالب وملخص واضح للمعلم.' if (state and state.lang=='ar') else 'A focused K2 Think V2 conversation with open answers, helpful prompts, deterministic scoring, and student plus educator reports.' }}
     </p>
     <ul class="feature-list">
-      <li>{{ '50 عبارة من IPIP-50' if (state and state.lang=='ar') else '50 IPIP-50 statements' }}</li>
-      <li>{{ 'العربية والإنجليزية' if (state and state.lang=='ar') else 'Arabic and English' }}</li>
-      <li>{{ 'خيارات مساعدة واضحة وقابلة للنقر' if (state and state.lang=='ar') else 'Clickable helper chips' }}</li>
-      <li>{{ 'تقرير للطالب وملخص للمعلّم' if (state and state.lang=='ar') else 'Student report + educator summary' }}</li>
+      <li>{{ 'أسئلة مستندة إلى IPIP-50' if (state and state.lang=='ar') else 'IPIP-50-aligned evidence gathering' }}</li>
+      <li>{{ 'دعم العربية والإنجليزية' if (state and state.lang=='ar') else 'Arabic and English support' }}</li>
+      <li>{{ 'أزرار مساعدة وخيارات قابلة للنقر' if (state and state.lang=='ar') else 'Clickable help and option buttons' }}</li>
+      <li>{{ 'تقرير طالب وملخص معلم' if (state and state.lang=='ar') else 'Student report and educator summary' }}</li>
     </ul>
   </div>
   <div class="hero-card">
@@ -27,16 +27,16 @@
           <option value="ar" {% if state and state.lang=='ar' %}selected{% endif %}>العربية</option>
         </select>
       </label>
-      <button type="submit">{{ 'ابدأ المحادثة' if (state and state.lang=='ar') else 'Start conversation' }}</button>
+      <button type="submit" data-submitting="{{ 'جارٍ بدء المحادثة...' if (state and state.lang=='ar') else 'Starting...' }}">{{ 'ابدأ المحادثة' if (state and state.lang=='ar') else 'Start conversation' }}</button>
     </form>
     <p class="disclaimer">
-      {{ 'للاستخدام التعليمي فقط وليس للتشخيص.' if (state and state.lang=='ar') else 'For educational guidance only, not diagnosis.' }}
+      {{ 'للاستخدام التعليمي فقط، وليس للتشخيص.' if (state and state.lang=='ar') else 'For educational guidance only, not diagnosis.' }}
     </p>
     {% if state %}
       <a class="secondary-link" href="{{ url_for('chat') }}">{{ 'متابعة الجلسة' if state.lang=='ar' else 'Continue session' }}</a>
     {% endif %}
     <p class="voice-note-inline">
-      {{ 'يمكن استخدام القراءة الصوتية أو الإجابة بالصوت داخل المحادثة عند توفرها في المتصفح.' if (state and state.lang=='ar') else 'The conversation page includes Arabic TTS selection and microphone fallback.' }}
+      {{ 'يمكن استخدام القراءة الصوتية أو الإجابة بالصوت داخل المحادثة عند توفرها في المتصفح.' if (state and state.lang=='ar') else 'The conversation page includes optional text-to-speech and microphone input when available.' }}
     </p>
     <div class="k2-check">
       <div class="k2-check-header">

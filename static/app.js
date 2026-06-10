@@ -82,6 +82,7 @@
       const node = document.getElementById(id);
       if (node) node.textContent = values[key] ?? '-';
     });
+    syncControlStates();
   }
 
   function latestAssistantBubbleText() {
@@ -513,6 +514,8 @@
   function bindK2TestButton() {
     if (!k2Button) return;
     k2Button.addEventListener('click', async () => {
+      k2Button.disabled = true;
+      k2Button.classList.add('is-busy');
       if (k2Status) k2Status.textContent = tr('جار الاختبار...', 'Testing...');
       if (k2Result) k2Result.textContent = '';
       try {
@@ -523,7 +526,142 @@
       } catch (error) {
         if (k2Status) k2Status.textContent = tr('فشل الاختبار', 'Test failed');
         if (k2Result) k2Result.textContent = String(error);
+      } finally {
+        k2Button.disabled = false;
+        k2Button.classList.remove('is-busy');
       }
+    });
+  }
+
+  function syncControlStates() {
+    if (voiceToggle) {
+      voiceToggle.classList.toggle('is-active', state.voiceEnabled);
+      voiceToggle.setAttribute('aria-pressed', state.voiceEnabled ? 'true' : 'false');
+    }
+    if (micToggle) {
+      const listening = state.currentInputMode !== 'idle';
+      micToggle.classList.toggle('is-listening', listening);
+      micToggle.setAttribute('aria-pressed', listening ? 'true' : 'false');
+    }
+  }
+
+  function setButtonBusy(button, busy) {
+    if (!button) return;
+    if (!button.dataset.originalText) button.dataset.originalText = button.textContent.trim();
+    button.disabled = Boolean(busy);
+    button.setAttribute('aria-busy', busy ? 'true' : 'false');
+    if (busy && button.dataset.submitting) {
+      button.textContent = button.dataset.submitting;
+    } else if (!busy && button.dataset.originalText) {
+      button.textContent = button.dataset.originalText;
+    }
+  }
+
+  function markInvalidField(field) {
+    if (!field) return;
+    field.setAttribute('aria-invalid', 'true');
+    field.classList.remove('field-shake');
+    window.requestAnimationFrame(() => field.classList.add('field-shake'));
+    window.setTimeout(() => field.classList.remove('field-shake'), 360);
+    field.focus();
+  }
+
+  function bindSubmitFeedback() {
+    document.querySelectorAll('form').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+        if (form.classList.contains('answer-form')) {
+          const input = form.querySelector('input[name="message"]');
+          if (input && !input.value.trim()) {
+            event.preventDefault();
+            markInvalidField(input);
+            return;
+          }
+          if (input) input.removeAttribute('aria-invalid');
+        }
+        if (form.dataset.submitted === 'true') {
+          event.preventDefault();
+          return;
+        }
+        form.dataset.submitted = 'true';
+        setButtonBusy(button, true);
+      });
+    });
+  }
+
+  function bindControlFeedback() {
+    if (voiceToggle) {
+      voiceToggle.setAttribute('aria-pressed', state.voiceEnabled ? 'true' : 'false');
+      voiceToggle.addEventListener('click', () => {
+        window.setTimeout(syncControlStates, 0);
+      });
+    }
+    if (micToggle) {
+      micToggle.setAttribute('aria-pressed', 'false');
+      micToggle.addEventListener('click', () => {
+        micToggle.classList.add('is-listening');
+        micToggle.setAttribute('aria-pressed', 'true');
+      });
+    }
+  }
+
+  function bindReportTabs() {
+    const tabs = Array.from(document.querySelectorAll('[data-report-tab]'));
+    const panels = Array.from(document.querySelectorAll('[data-report-panel]'));
+    if (!tabs.length || !panels.length) return;
+    tabs.forEach((tab) => {
+      tab.setAttribute('aria-pressed', tab.classList.contains('active') ? 'true' : 'false');
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.reportTab;
+        tabs.forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle('active', active);
+          item.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        panels.forEach((panel) => {
+          panel.classList.toggle('active', panel.dataset.reportPanel === target);
+        });
+      });
+      tab.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const direction = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIndex = (tabs.indexOf(tab) + direction + tabs.length) % tabs.length;
+        tabs[nextIndex].focus();
+        tabs[nextIndex].click();
+      });
+    });
+  }
+
+  function enhanceRevealTiming() {
+    document.querySelectorAll('.bubble, .evidence-chip, .summary-card, .trait-card').forEach((node, index) => {
+      node.style.animationDelay = `${Math.min(index * 22, 180)}ms`;
+    });
+  }
+
+  function bindDiagnosticsDisclosure() {
+    const diagnostics = document.getElementById('voice-diagnostics');
+    if (!diagnostics) return;
+    diagnostics.addEventListener('toggle', () => {
+      diagnostics.dataset.state = diagnostics.open ? 'open' : 'closed';
+    });
+  }
+
+  function bindReportPrint() {
+    const printButton = document.querySelector('[data-print-report]');
+    if (!printButton) return;
+    printButton.addEventListener('click', () => {
+      window.print();
+    });
+  }
+
+  function bindButtonPressFeedback() {
+    document.querySelectorAll('button, .secondary-link, .final-callout a').forEach((button) => {
+      button.addEventListener('pointerdown', () => {
+        button.classList.remove('press-pop');
+        window.requestAnimationFrame(() => button.classList.add('press-pop'));
+      });
+      button.addEventListener('animationend', () => button.classList.remove('press-pop'));
     });
   }
 
@@ -532,9 +670,16 @@
     bindMicToggle();
     bindInputAutoSubmit();
     bindK2TestButton();
+    bindSubmitFeedback();
+    bindControlFeedback();
+    bindReportTabs();
+    bindDiagnosticsDisclosure();
+    bindReportPrint();
+    bindButtonPressFeedback();
     bindChatScrollState();
     updateTraitLabels(document);
     sanitizeRenderedAssistantMessages();
+    enhanceRevealTiming();
     preserveHistoryButFocusLatest({ force: true, smooth: false });
     updateDiagnostics();
     await loadVoices();
